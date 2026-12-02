@@ -14,16 +14,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +41,6 @@ import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,15 +91,20 @@ fun MainView(
     var isAgree by remember { mutableStateOf(false) }
     var inProgress by remember { mutableStateOf(false) }
 
-    // Control de errores de campos obligatorios
     var showValidationErrors by remember {
         mutableStateOf(false)
     }
 
+    // Opciones de disciplinas
     val profiles = stringArrayResource(R.array.profiles)
 
     var selectedOption by remember {
         mutableStateOf(profiles.first())
+    }
+
+    // Estado del menú
+    var expanded by remember {
+        mutableStateOf(false)
     }
 
     // Limpiar formulario
@@ -116,6 +119,7 @@ fun MainView(
             isAgree = false
             showDatePicker = false
             showValidationErrors = false
+            expanded = false
 
             onCleaned()
         }
@@ -126,10 +130,7 @@ fun MainView(
         if (!inProgress) {
 
             focus.clearFocus()
-
-            // Activar validaciones visuales
             showValidationErrors = true
-
             inProgress = true
 
             scope.launch {
@@ -288,15 +289,15 @@ fun MainView(
                     )
                 }
 
-                // Disciplina
+                // Disciplina - Menú desplegable
                 Column(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(
                             dimensionResource(
                                 R.dimen.common_padding_min
                             )
                         )
-                        .selectableGroup()
                 ) {
 
                     Text(
@@ -306,39 +307,61 @@ fun MainView(
                         style = Typography.labelLarge
                     )
 
-                    profiles.forEach { text ->
+                    Spacer(
+                        modifier = Modifier.height(8.dp)
+                    )
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(
-                                    dimensionResource(
-                                        R.dimen.rb_row_height
-                                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+
+                        // Campo que muestra la opción seleccionada
+                        OutlinedTextField(
+                            value = selectedOption,
+                            onValueChange = {},
+                            readOnly = true,
+                            enabled = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = {
+                                Text("Selecciona una disciplina")
+                            },
+                            trailingIcon = {
+                                Text(
+                                    if (expanded) "▲" else "▼"
                                 )
-                                .selectable(
-                                    selected = text == selectedOption,
-                                    onClick = {
-                                        selectedOption = text
-                                    },
-                                    role = Role.RadioButton
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
+                            },
+                            singleLine = true
+                        )
+
+                        // Capa transparente que detecta el toque
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clickable {
+                                    expanded = !expanded
+                                }
+                        )
+
+                        // Opciones del menú
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = {
+                                expanded = false
+                            }
                         ) {
 
-                            RadioButton(
-                                selected = text == selectedOption,
-                                onClick = null
-                            )
+                            profiles.forEach { option ->
 
-                            Text(
-                                text = text,
-                                modifier = Modifier.padding(
-                                    start = dimensionResource(
-                                        R.dimen.common_padding_default
-                                    )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(option)
+                                    },
+                                    onClick = {
+                                        selectedOption = option
+                                        expanded = false
+                                    }
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -486,6 +509,7 @@ fun RegistrationNameField(
         ),
         supportingText = {
             Row {
+
                 Text(
                     text = stringResource(
                         R.string.supporting_required

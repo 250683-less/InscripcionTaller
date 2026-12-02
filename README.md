@@ -23,7 +23,7 @@ El proyecto adapta la estructura funcional de JC Form a un formulario de inscrip
 | Apellidos | Obligatorio; máximo 30 caracteres |
 | Edad | Obligatoria; mínimo 12 años |
 | Fecha de nacimiento | Selección mediante calendario |
-| Disciplina | Fútbol o Básquetbol |
+| Disciplina | Menú desplegable con Fútbol, Básquetbol y Voleibol |
 | Padecimientos o alergias | Opcional; máximo 120 caracteres |
 | Aviso de privacidad | Debe aceptarse para habilitar Inscribirme |
 
@@ -41,7 +41,8 @@ El proyecto adapta la estructura funcional de JC Form a un formulario de inscrip
 - Kotlin, Jetpack Compose y Material 3.
 - Android Studio.
 - Componentes reutilizables adaptados de JC Form: `AntTextField`, `AntTfDate`, `DatePickerModal` y `AntDialogInfo`.
-- `RadioButton`, `Checkbox` e indicador de progreso.
+- `DropdownMenu` y `DropdownMenuItem` para seleccionar una de tres disciplinas.
+- `Checkbox` e indicador de progreso.
 
 ## Estructura principal
 ```text
@@ -104,5 +105,11 @@ Las imágenes están en [`docs/capturas/`](docs/capturas/).
 ### 8. Limpiar formulario
 ![Formulario limpio](docs/capturas/captura-08-limpiar.png)
 
+## Punto extra: menú desplegable de tres alternativas
+
+Se sustituyó el grupo de opciones anterior por un menú desplegable implementado con `DropdownMenu` y `DropdownMenuItem` de Material 3. El menú ofrece tres disciplinas: **Fútbol, Básquetbol y Voleibol**. La selección se conserva en el estado `selectedOption` y se utiliza en el resumen de inscripción.
+
+![Menú desplegable con tres disciplinas](docs/capturas/captura-09-menu-desplegable.png)
+
 ## Resultado
-Se realizaron las ocho comprobaciones funcionales indicadas en la guía de la práctica. Las capturas documentan la validación, selección, registro, resumen y limpieza del formulario.
+Se realizaron las ocho comprobaciones funcionales de la práctica y se agregó la mejora del punto extra: el menú desplegable permite seleccionar una de tres disciplinas. Las capturas documentan la validación, selección, registro, resumen y limpieza del formulario.
