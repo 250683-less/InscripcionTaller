@@ -1,3 +1,4 @@
+
 package com.utxicotepec.inscripciontaller
 
 import androidx.compose.foundation.background
@@ -5,15 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -24,9 +22,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +34,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.colorResource
@@ -47,9 +46,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.utxicotepec.inscripciontaller.ui.componentes.AntTextField
 import com.utxicotepec.inscripciontaller.ui.componentes.AntTfDate
 import com.utxicotepec.inscripciontaller.ui.componentes.DatePickerModal
 import com.utxicotepec.inscripciontaller.ui.theme.InscripcionTallerTheme
@@ -60,166 +59,214 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainPreview() {
     InscripcionTallerTheme {
-        MainView(Modifier.padding(top = 24.dp), false, {}, {}) {}
+        MainView(
+            modifier = Modifier.padding(top = 24.dp),
+            isClean = false,
+            onCleaned = {},
+            onError = {},
+            onSave = {}
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MainView(
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     isClean: Boolean = false,
     onCleaned: () -> Unit,
     onError: (String) -> Unit,
     onSave: (Inscripcion) -> Unit
 ) {
+
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val focus = LocalFocusManager.current
 
     var nameValue by remember { mutableStateOf("") }
     var surnameValue by remember { mutableStateOf("") }
     var ageValue by remember { mutableStateOf("") }
+
     var showDatePicker by remember { mutableStateOf(false) }
     var dateValue by remember { mutableStateOf<Long?>(null) }
+
     var notesValue by remember { mutableStateOf("") }
     var isAgree by remember { mutableStateOf(false) }
     var inProgress by remember { mutableStateOf(false) }
 
+    // Control de errores de campos obligatorios
+    var showValidationErrors by remember {
+        mutableStateOf(false)
+    }
+
     val profiles = stringArrayResource(R.array.profiles)
-    val (selectedOption, onOptionSelected) =
-        remember { mutableStateOf(profiles[0]) }
 
-    val context = LocalContext.current
-    val isShowKeyboard = WindowInsets.isImeVisible
-    val focus = LocalFocusManager.current
+    var selectedOption by remember {
+        mutableStateOf(profiles.first())
+    }
 
-    val saveFun = {
-        focus.clearFocus()
-        inProgress = true
+    // Limpiar formulario
+    LaunchedEffect(isClean) {
+        if (isClean) {
+            nameValue = ""
+            surnameValue = ""
+            ageValue = ""
+            dateValue = null
+            notesValue = ""
+            selectedOption = profiles.first()
+            isAgree = false
+            showDatePicker = false
+            showValidationErrors = false
 
-        scope.launch {
-            val errors = foundErrors(
-                context,
-                nameValue,
-                surnameValue,
-                ageValue
-            )
-
-            if (errors == null) {
-                simulateDelayLong()
-
-                val inscripcion = Inscripcion(
-                    nameValue,
-                    surnameValue,
-                    ageValue.toInt(),
-                    dateValue ?: 0,
-                    selectedOption,
-                    notesValue
-                )
-
-                onSave(inscripcion)
-            } else {
-                onError(errors)
-            }
-
-            inProgress = false
+            onCleaned()
         }
     }
 
-    if (isClean) {
-        nameValue = ""
-        surnameValue = ""
-        ageValue = ""
-        dateValue = null
-        notesValue = ""
-        onOptionSelected(profiles[0])
-        isAgree = false
-        onCleaned()
+    // Registrar inscripción
+    val saveFun = {
+        if (!inProgress) {
+
+            focus.clearFocus()
+
+            // Activar validaciones visuales
+            showValidationErrors = true
+
+            inProgress = true
+
+            scope.launch {
+                try {
+
+                    val errors = foundErrors(
+                        context,
+                        nameValue,
+                        surnameValue,
+                        ageValue
+                    )
+
+                    if (errors == null) {
+
+                        simulateDelayLong()
+
+                        val inscripcion = Inscripcion(
+                            nameValue,
+                            surnameValue,
+                            ageValue.toInt(),
+                            dateValue ?: 0L,
+                            selectedOption,
+                            notesValue
+                        )
+
+                        onSave(inscripcion)
+
+                    } else {
+                        onError(errors)
+                    }
+
+                } finally {
+                    inProgress = false
+                }
+            }
+        }
     }
 
-    Box(modifier.fillMaxWidth()) {
+    Box(
+        modifier = modifier.fillMaxSize()
+    ) {
+
         Column(
-            Modifier.padding(
-                horizontal = dimensionResource(R.dimen.common_padding_default)
-            )
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    horizontal = dimensionResource(
+                        R.dimen.common_padding_default
+                    )
+                )
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+
+            // Encabezado
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
                 Text(
-                    stringResource(R.string.form_title),
+                    text = stringResource(R.string.form_title),
                     modifier = Modifier.weight(1f),
                     style = Typography.titleLarge
                 )
-
-                val saveAlpha = if (isShowKeyboard) 1f else 0f
-
-                Button(
-                    onClick = { saveFun() },
-                    modifier = Modifier.alpha(saveAlpha),
-                    enabled = isAgree
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_check),
-                        contentDescription = null
-                    )
-                }
             }
 
+            // Formulario
             Column(
-                Modifier
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
                     .imePadding()
                     .verticalScroll(rememberScrollState())
             ) {
+
                 // Nombre
-                AntTextField(
+                RegistrationNameField(
+                    value = nameValue,
                     labelRes = R.string.hint_name,
                     iconRes = R.drawable.ic_person,
-                    maxLengthRes = R.integer.name_max_length,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    isClean = isClean,
-                    onValueChange = { nameValue = it }
+                    isError = showValidationErrors &&
+                            nameValue.isBlank(),
+                    onValueChange = {
+                        nameValue = it
+                    }
                 )
 
                 // Apellidos
-                AntTextField(
+                RegistrationNameField(
+                    value = surnameValue,
                     labelRes = R.string.hint_surname,
                     iconRes = R.drawable.ic_person,
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next
-                    ),
-                    isClean = isClean,
-                    onValueChange = { surnameValue = it }
+                    isError = showValidationErrors &&
+                            surnameValue.isBlank(),
+                    onValueChange = {
+                        surnameValue = it
+                    }
                 )
 
                 // Edad y fecha de nacimiento
                 Row(
-                    Modifier
+                    modifier = Modifier
                         .fillMaxWidth()
                         .padding(
-                            top = dimensionResource(R.dimen.common_padding_min)
+                            top = dimensionResource(
+                                R.dimen.common_padding_min
+                            )
                         ),
                     horizontalArrangement = Arrangement.spacedBy(
-                        dimensionResource(R.dimen.common_padding_default)
+                        dimensionResource(
+                            R.dimen.common_padding_default
+                        )
                     )
                 ) {
-                    AntTextField(
+
+                    // Edad
+                    com.utxicotepec.inscripciontaller.ui.componentes.AntTextField(
                         modifier = Modifier.weight(40f),
                         labelRes = R.string.hint_height,
                         iconRes = R.drawable.ic_height,
                         maxLengthRes = R.integer.height_max_length,
-                        minValue = integerResource(R.integer.height_min_value),
+                        minValue = integerResource(
+                            R.integer.height_min_value
+                        ),
                         errorRes = R.string.error_min_height_valid,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Number,
                             imeAction = ImeAction.Done
                         ),
                         isClean = isClean,
-                        paddingTop = dimensionResource(R.dimen.common_padding_none),
-                        onValueChange = { ageValue = it }
+                        paddingTop = dimensionResource(
+                            R.dimen.common_padding_none
+                        ),
+                        onValueChange = {
+                            ageValue = it
+                        }
                     )
 
+                    // Fecha de nacimiento
                     AntTfDate(
                         modifier = Modifier.weight(60f),
                         labelRes = R.string.hint_birth_date,
@@ -227,47 +274,65 @@ fun MainView(
                     ) {
                         showDatePicker = true
                     }
+                }
 
-                    if (showDatePicker) {
-                        DatePickerModal(
-                            onDateSelected = { dateValue = it },
-                            onDismiss = { showDatePicker = false }
-                        )
-                    }
+                // Calendario
+                if (showDatePicker) {
+                    DatePickerModal(
+                        onDateSelected = {
+                            dateValue = it
+                        },
+                        onDismiss = {
+                            showDatePicker = false
+                        }
+                    )
                 }
 
                 // Disciplina
                 Column(
-                    Modifier
-                        .padding(dimensionResource(R.dimen.common_padding_min))
+                    modifier = Modifier
+                        .padding(
+                            dimensionResource(
+                                R.dimen.common_padding_min
+                            )
+                        )
                         .selectableGroup()
                 ) {
+
                     Text(
-                        stringResource(R.string.section_occupation),
+                        text = stringResource(
+                            R.string.section_occupation
+                        ),
                         style = Typography.labelLarge
                     )
 
                     profiles.forEach { text ->
+
                         Row(
-                            Modifier
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .height(
-                                    dimensionResource(R.dimen.rb_row_height)
+                                    dimensionResource(
+                                        R.dimen.rb_row_height
+                                    )
                                 )
                                 .selectable(
-                                    selected = (text == selectedOption),
-                                    onClick = { onOptionSelected(text) },
+                                    selected = text == selectedOption,
+                                    onClick = {
+                                        selectedOption = text
+                                    },
                                     role = Role.RadioButton
                                 ),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+
                             RadioButton(
-                                selected = (text == selectedOption),
+                                selected = text == selectedOption,
                                 onClick = null
                             )
 
                             Text(
-                                text,
+                                text = text,
                                 modifier = Modifier.padding(
                                     start = dimensionResource(
                                         R.dimen.common_padding_default
@@ -279,7 +344,7 @@ fun MainView(
                 }
 
                 // Padecimientos o alergias
-                AntTextField(
+                com.utxicotepec.inscripciontaller.ui.componentes.AntTextField(
                     labelRes = R.string.hint_notes,
                     iconRes = R.drawable.ic_notes,
                     maxLengthRes = R.integer.notes_max_length,
@@ -289,14 +354,21 @@ fun MainView(
                     singleLine = false,
                     isRequired = false,
                     isClean = isClean,
-                    paddingTop = dimensionResource(R.dimen.common_padding_none),
-                    onValueChange = { notesValue = it }
+                    paddingTop = dimensionResource(
+                        R.dimen.common_padding_none
+                    ),
+                    onValueChange = {
+                        notesValue = it
+                    }
                 )
 
                 // Aviso de privacidad
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+
                     Text(
-                        stringResource(R.string.cb_agree),
+                        text = stringResource(R.string.cb_agree),
                         modifier = Modifier.clickable {
                             isAgree = !isAgree
                         }
@@ -304,42 +376,53 @@ fun MainView(
 
                     Checkbox(
                         checked = isAgree,
-                        onCheckedChange = { isAgree = it }
+                        onCheckedChange = {
+                            isAgree = it
+                        }
                     )
                 }
 
                 // Botón de inscripción
-                val saveAlphaReversed =
-                    if (!isShowKeyboard) 1f else 0f
-
                 Button(
-                    onClick = { saveFun() },
+                    onClick = {
+                        saveFun()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .alpha(saveAlphaReversed)
                         .padding(
                             vertical = dimensionResource(
                                 R.dimen.common_padding_default
                             )
                         ),
-                    enabled = isAgree
+                    enabled = isAgree && !inProgress
                 ) {
+
                     Icon(
-                        painter = painterResource(R.drawable.ic_check),
+                        painter = painterResource(
+                            R.drawable.ic_check
+                        ),
                         contentDescription = null
                     )
 
-                    Text(stringResource(R.string.btn_register))
+                    Text(
+                        text = stringResource(
+                            R.string.btn_register
+                        )
+                    )
                 }
             }
         }
 
+        // Indicador de progreso
         if (inProgress) {
+
             Box(
-                Modifier
+                modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        colorResource(R.color.progress_background)
+                        colorResource(
+                            R.color.progress_background
+                        )
                     )
                     .clickable(
                         interactionSource = null,
@@ -347,8 +430,76 @@ fun MainView(
                     ) {},
                 contentAlignment = Alignment.Center
             ) {
+
                 CircularProgressIndicator()
             }
         }
     }
+}
+
+// Campo de texto con validación externa
+@Composable
+fun RegistrationNameField(
+    value: String,
+    labelRes: Int,
+    iconRes: Int,
+    isError: Boolean,
+    onValueChange: (String) -> Unit
+) {
+
+    val maxLength = integerResource(
+        R.integer.name_max_length
+    )
+
+    OutlinedTextField(
+        value = value,
+        onValueChange = {
+            if (it.length <= maxLength) {
+                onValueChange(it)
+            }
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                top = dimensionResource(
+                    R.dimen.common_padding_min
+                )
+            ),
+        label = {
+            Text(
+                text = stringResource(labelRes),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null
+            )
+        },
+        isError = isError,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Words,
+            imeAction = ImeAction.Next
+        ),
+        supportingText = {
+            Row {
+                Text(
+                    text = stringResource(
+                        R.string.supporting_required
+                    )
+                )
+
+                Spacer(
+                    modifier = Modifier.weight(1f)
+                )
+
+                Text(
+                    text = "${value.length}/$maxLength"
+                )
+            }
+        }
+    )
 }
